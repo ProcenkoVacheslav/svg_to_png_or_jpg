@@ -1,10 +1,12 @@
 import io
 import re
-import cairosvg
 from PIL import Image, ImageDraw
+import resvg_py
 
 
 class SVGConverterEngine:
+    """Отвечает за рендеринг SVG в RGBA с прозрачностью и подготовку превью."""
+
     @staticmethod
     def strip_white_background(svg_code: str) -> str:
         pattern = r'<rect\b[^>]*\bwidth=["\'](?:100%|\d+)["\'][^>]*\bheight=["\'](?:100%|\d+)["\'][^>]*\bfill=["\'](?:#fff|#ffffff|white)["\'][^>]*/?>'
@@ -12,18 +14,24 @@ class SVGConverterEngine:
 
     @classmethod
     def svg_to_rgba(
-        cls, svg_code: str, width: int, height: int, auto_transparent: bool = True
+        cls, svg_code: str, width: int, height: int, auto_transparent: bool = False
     ) -> Image.Image:
         if auto_transparent:
             svg_code = cls.strip_white_background(svg_code)
-        png_bytes = cairosvg.svg2png(
-            bytestring=svg_code.encode("utf-8"),
-            output_width=width,
-            output_height=height,
+
+        svg_sized = re.sub(
+            r"<svg\b([^>]*)>",
+            lambda m: f'<svg {re.sub(r"\\b(width|height)=[\"\'][^\"\']*[\"\']", "", m.group(1))} width="{width}" height="{height}">',
+            svg_code,
+            count=1,
+            flags=re.IGNORECASE,
         )
 
-        assert png_bytes is not None
-        return Image.open(io.BytesIO(png_bytes)).convert("RGBA")
+        png_bytes = resvg_py.svg_to_bytes(svg_string=svg_sized)
+        img = Image.open(io.BytesIO(png_bytes)).convert("RGBA")
+        if img.size != (width, height):
+            img = img.resize((width, height), Image.Resampling.LANCZOS)
+        return img
 
     @staticmethod
     def create_checkerboard(
@@ -37,7 +45,6 @@ class SVGConverterEngine:
                     draw.rectangle(
                         [x, y, x + cell_size, y + cell_size], fill=(200, 200, 200, 255)
                     )
-
         return img
 
     @classmethod

@@ -7,7 +7,7 @@ on:
 
 jobs:
   build-linux:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-22.04
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -17,12 +17,12 @@ jobs:
       - name: Install system dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y python3-tk libcairo2-dev dpkg-dev
+          sudo apt-get install -y python3-tk dpkg-dev
 
       - name: Install Python packages & prepare PNG icon
         run: |
           python -m pip install --upgrade pip
-          pip install cairosvg pillow pyinstaller
+          pip install resvg-py pillow pyinstaller
           python -c "from PIL import Image; Image.open('assets/ico.ico').convert('RGBA').resize((512, 512)).save('assets/icon.png')"
 
       - name: Build binary
@@ -77,25 +77,20 @@ jobs:
         with:
           python-version: '3.12'
 
-      - name: Install GTK3 runtime & Inno Setup
+      - name: Install Inno Setup
         run: |
-          choco install gtk-runtime innosetup -y
+          choco install innosetup -y
 
       - name: Install Python packages
         shell: pwsh
         run: |
           python -m pip install --upgrade pip
-          pip install cairosvg pillow pyinstaller
+          pip install resvg-py pillow pyinstaller
 
-      - name: Build binary with bundled Cairo DLLs
+      - name: Build binary
         shell: pwsh
         run: |
-          $gtkBin = (Get-ChildItem -Path "C:\Program Files" -Filter "libcairo-2.dll" -Recurse -ErrorAction SilentlyContinue | Select-Object -First 1).DirectoryName
-          if (-not $gtkBin) {
-            $gtkBin = (Get-ChildItem -Path "C:\Program Files (x86)" -Filter "libcairo-2.dll" -Recurse -ErrorAction SilentlyContinue | Select-Object -First 1).DirectoryName
-          }
-          $env:PATH = "$gtkBin;$env:PATH"
-          python -m PyInstaller --noconfirm --onefile --windowed --icon="assets/ico.ico" --add-binary "$gtkBin\*.dll;." --name "SvgConverter" main.py
+          python -m PyInstaller --noconfirm --onefile --windowed --icon="assets/ico.ico" --name "SvgConverter" main.py
 
       - name: Package Windows .exe installer
         shell: pwsh
@@ -136,21 +131,15 @@ jobs:
         with:
           python-version: '3.12'
 
-      - name: Install system dependencies
-        run: |
-          brew install cairo python-tk@3.12
-
       - name: Install Python packages & prepare .icns icon
         run: |
           python -m pip install --upgrade pip
-          pip install cairosvg pillow pyinstaller
+          pip install resvg-py pillow pyinstaller
           python -c "from PIL import Image; Image.open('assets/ico.ico').convert('RGBA').save('assets/icon.icns', format='ICNS')"
 
-      - name: Build .app bundle with bundled Cairo
+      - name: Build .app bundle
         run: |
-          CAIRO_LIB="$(brew --prefix cairo)/lib/libcairo.2.dylib"
-          export DYLD_FALLBACK_LIBRARY_PATH="$(brew --prefix)/lib:$DYLD_FALLBACK_LIBRARY_PATH"
-          python -m PyInstaller --noconfirm --windowed --icon="assets/icon.icns" --add-binary "$CAIRO_LIB:." --name "SvgConverter" main.py
+          python -m PyInstaller --noconfirm --windowed --icon="assets/icon.icns" --name "SvgConverter" main.py
 
       - name: Package macOS .dmg installer
         run: |
@@ -160,7 +149,6 @@ jobs:
           sync
           for i in 1 2 3 4 5; do
             hdiutil create -volname "SVG Converter" -srcfolder dmg_staging -ov -format UDZO SvgConverter-macOS.dmg && break
-            echo "hdiutil busy, retrying in 5s..."
             sleep 5
           done
 
