@@ -27,7 +27,7 @@ jobs:
 
       - name: Build binary
         run: |
-          python -m PyInstaller --noconfirm --onefile --windowed --icon="assets/icon.png" --name "svg-converter" main.py
+          python -m PyInstaller --noconfirm --onefile --windowed --hidden-import="PIL._tkinter_finder" --icon="assets/icon.png" --name "svg-converter" main.py
 
       - name: Package .deb installer
         run: |
@@ -90,7 +90,7 @@ jobs:
       - name: Build binary
         shell: pwsh
         run: |
-          python -m PyInstaller --noconfirm --onefile --windowed --icon="assets/ico.ico" --name "SvgConverter" main.py
+          python -m PyInstaller --noconfirm --onefile --windowed --hidden-import="PIL._tkinter_finder" --icon="assets/ico.ico" --name "SvgConverter" main.py
 
       - name: Package Windows .exe installer
         shell: pwsh
@@ -124,7 +124,7 @@ jobs:
           path: SvgConverter-Windows-Setup.exe
 
   build-macos:
-    runs-on: macos-15
+    runs-on: macos-14
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -139,7 +139,7 @@ jobs:
 
       - name: Build .app bundle
         run: |
-          python -m PyInstaller --noconfirm --windowed --icon="assets/icon.icns" --name "SvgConverter" main.py
+          python -m PyInstaller --noconfirm --windowed --hidden-import="PIL._tkinter_finder" --icon="assets/icon.icns" --name "SvgConverter" main.py
 
       - name: Package macOS .dmg installer
         run: |
