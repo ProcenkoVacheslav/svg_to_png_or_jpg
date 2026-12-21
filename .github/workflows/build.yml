@@ -19,11 +19,11 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y python3-tk libcairo2-dev dpkg-dev
 
-      - name: Install Python packages & generate icon
+      - name: Install Python packages & prepare PNG icon
         run: |
           python -m pip install --upgrade pip
           pip install cairosvg pillow pyinstaller
-          python build_icon.py
+          python -c "from PIL import Image; Image.open('assets/ico.ico').convert('RGBA').resize((512, 512)).save('assets/icon.png')"
 
       - name: Build binary
         run: |
@@ -77,19 +77,25 @@ jobs:
         with:
           python-version: '3.12'
 
-      - name: Install GTK runtime & Inno Setup
+      - name: Install GTK3 runtime & Inno Setup
         run: |
           choco install gtk-runtime innosetup -y
 
-      - name: Install Python packages & generate icon
+      - name: Install Python packages
+        shell: pwsh
         run: |
           python -m pip install --upgrade pip
           pip install cairosvg pillow pyinstaller
-          python build_icon.py
 
-      - name: Build binary
+      - name: Build binary with bundled Cairo DLLs
+        shell: pwsh
         run: |
-          python -m PyInstaller --noconfirm --onefile --windowed --icon="assets/icon.ico" --name "SvgConverter" main.py
+          $gtkBin = (Get-ChildItem -Path "C:\Program Files" -Filter "libcairo-2.dll" -Recurse -ErrorAction SilentlyContinue | Select-Object -First 1).DirectoryName
+          if (-not $gtkBin) {
+            $gtkBin = (Get-ChildItem -Path "C:\Program Files (x86)" -Filter "libcairo-2.dll" -Recurse -ErrorAction SilentlyContinue | Select-Object -First 1).DirectoryName
+          }
+          $env:PATH = "$gtkBin;$env:PATH"
+          python -m PyInstaller --noconfirm --onefile --windowed --icon="assets/ico.ico" --add-binary "$gtkBin\*.dll;." --name "SvgConverter" main.py
 
       - name: Package Windows .exe installer
         shell: pwsh
@@ -102,7 +108,7 @@ jobs:
           DefaultGroupName=SVG Converter
           OutputDir=.
           OutputBaseFilename=SvgConverter-Windows-Setup
-          SetupIconFile=assets\icon.ico
+          SetupIconFile=assets\ico.ico
           Compression=lzma2
           SolidCompression=yes
 
@@ -134,16 +140,17 @@ jobs:
         run: |
           brew install cairo python-tk@3.12
 
-      - name: Install Python packages & generate .icns icon
+      - name: Install Python packages & prepare .icns icon
         run: |
           python -m pip install --upgrade pip
           pip install cairosvg pillow pyinstaller
-          python build_icon.py
-          iconutil -c icns assets/icon.iconset -o assets/icon.icns
+          python -c "from PIL import Image; Image.open('assets/ico.ico').convert('RGBA').save('assets/icon.icns', format='ICNS')"
 
-      - name: Build .app bundle
+      - name: Build .app bundle with bundled Cairo
         run: |
-          python -m PyInstaller --noconfirm --windowed --icon="assets/icon.icns" --name "SvgConverter" main.py
+          CAIRO_LIB="$(brew --prefix cairo)/lib/libcairo.2.dylib"
+          export DYLD_FALLBACK_LIBRARY_PATH="$(brew --prefix)/lib:$DYLD_FALLBACK_LIBRARY_PATH"
+          python -m PyInstaller --noconfirm --windowed --icon="assets/icon.icns" --add-binary "$CAIRO_LIB:." --name "SvgConverter" main.py
 
       - name: Package macOS .dmg installer
         run: |
