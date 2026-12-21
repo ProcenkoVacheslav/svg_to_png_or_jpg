@@ -157,7 +157,12 @@ jobs:
           mkdir -p dmg_staging
           cp -R dist/SvgConverter.app dmg_staging/
           ln -s /Applications dmg_staging/Applications
-          hdiutil create -volname "SVG Converter" -srcfolder dmg_staging -ov -format UDZO SvgConverter-macOS.dmg
+          sync
+          for i in 1 2 3 4 5; do
+            hdiutil create -volname "SVG Converter" -srcfolder dmg_staging -ov -format UDZO SvgConverter-macOS.dmg && break
+            echo "hdiutil busy, retrying in 5s..."
+            sleep 5
+          done
 
       - name: Upload macOS .dmg
         uses: actions/upload-artifact@v4
