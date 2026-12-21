@@ -14,17 +14,23 @@ class SVGConverterEngine:
 
     @classmethod
     def svg_to_rgba(
-        cls, svg_code: str, width: int, height: int, auto_transparent: bool = False
+        cls, svg_code: str, width: int, height: int, auto_transparent: bool = True
     ) -> Image.Image:
         if auto_transparent:
             svg_code = cls.strip_white_background(svg_code)
 
+        def replace_svg_tag(match: re.Match) -> str:
+            attrs = match.group(1)
+            attrs = re.sub(
+                r'\s*\b(?:width|height)\s*=\s*["\'][^"\']*["\']',
+                "",
+                attrs,
+                flags=re.IGNORECASE,
+            )
+            return f'<svg{attrs} width="{width}" height="{height}">'
+
         svg_sized = re.sub(
-            r"<svg\b([^>]*)>",
-            lambda m: f'<svg {re.sub(r"\\b(width|height)=[\"\'][^\"\']*[\"\']", "", m.group(1))} width="{width}" height="{height}">',
-            svg_code,
-            count=1,
-            flags=re.IGNORECASE,
+            r"<svg\b([^>]*)>", replace_svg_tag, svg_code, count=1, flags=re.IGNORECASE
         )
 
         png_bytes = resvg_py.svg_to_bytes(svg_string=svg_sized)
